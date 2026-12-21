@@ -1,0 +1,92 @@
+@import 'tailwindcss';
+@custom-variant dark (&:where([data-theme='dark'] *));
+
+/* Palet denizcilik işaret bayraklarından: mavi, sarı, kırmızı, siyah, beyaz. */
+:root {
+  color-scheme: light;
+  --frame: #1b4fd1; --frame-ink: #ffffff;
+  --ground: #e6e6e6; --panel: #ffffff; --raised: #f5f5f5; --sunk: #ededed;
+  --ink: #161616; --dim: #5c5c5c; --line: #d6d6d6;
+  --blue: #1b4fd1; --blue-ink: #ffffff; --blue-soft: #e3ebfd;
+  --yellow: #ffce1f; --yellow-ink: #1d1700; --yellow-soft: #fff4c7;
+  --red: #c8201c; --red-soft: #fde6e4; --green: #17803d;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --frame: #14368f; --frame-ink: #ffffff;
+  --ground: #0d0d0d; --panel: #191919; --raised: #232323; --sunk: #121212;
+  --ink: #ececec; --dim: #a0a0a0; --line: #323232;
+  --blue: #7ea2ff; --blue-ink: #0b1430; --blue-soft: #1c2848;
+  --yellow: #ffce1f; --yellow-ink: #1d1700; --yellow-soft: #372f0d;
+  --red: #ff7b73; --red-soft: #3d1a18; --green: #62c784;
+}
+@theme inline {
+  --color-frame: var(--frame); --color-frame-ink: var(--frame-ink);
+  --color-ground: var(--ground); --color-panel: var(--panel); --color-raised: var(--raised); --color-sunk: var(--sunk);
+  --color-ink: var(--ink); --color-dim: var(--dim); --color-line: var(--line);
+  --color-blue: var(--blue); --color-blue-ink: var(--blue-ink); --color-blue-soft: var(--blue-soft);
+  --color-yellow: var(--yellow); --color-yellow-ink: var(--yellow-ink); --color-yellow-soft: var(--yellow-soft);
+  --color-red: var(--red); --color-red-soft: var(--red-soft); --color-green: var(--green);
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, Menlo, monospace;
+}
+
+/* Katman içinde: yardımcı sınıflar bu kuralları ezebilmeli. */
+@layer base {
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 13px/1.5 var(--font-sans); overflow: hidden; user-select: none; -webkit-font-smoothing: antialiased; }
+button, select, input, textarea { font: inherit; color: inherit; }
+button:not(:disabled), summary { cursor: default; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.on-frame :focus-visible { outline-color: var(--frame-ink); }
+.drag { -webkit-app-region: drag; }
+.drag button, .drag input { -webkit-app-region: no-drag; }
+.selectable, .selectable * { user-select: text; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--dim) 45%, transparent); border: 3px solid transparent; border-radius: 6px; background-clip: padding-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
+.field { width: 100%; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 6px 9px; user-select: text; }
+.field::placeholder { color: var(--dim); }
+}
+
+.item { content-visibility: auto; contain-intrinsic-size: auto 60px; }
+
+.prose { overflow-wrap: anywhere; line-height: 1.6; }
+.prose > :first-child { margin-top: 0; } .prose > :last-child { margin-bottom: 0; }
+.prose p, .prose ul, .prose ol, .prose pre, .prose table, .prose blockquote { margin: 0.6em 0; }
+.prose ul { list-style: disc; padding-left: 1.4em; } .prose ol { list-style: decimal; padding-left: 1.6em; }
+.prose h1, .prose h2, .prose h3, .prose h4 { font-weight: 650; margin: 1em 0 0.35em; line-height: 1.25; }
+.prose h1 { font-size: 18px; } .prose h2 { font-size: 16px; } .prose h3, .prose h4 { font-size: 14.5px; }
+.prose code { font: 12px var(--font-mono); background: var(--raised); border-radius: 4px; padding: 1px 4px; }
+.prose pre { background: var(--sunk); border-radius: 6px; padding: 9px 11px; overflow-x: auto; }
+.prose pre code { background: none; padding: 0; line-height: 1.5; }
+.prose a { color: var(--blue); text-decoration: underline; text-underline-offset: 2px; }
+.prose blockquote { color: var(--dim); padding-left: 12px; border-left: 2px solid var(--line); }
+.prose table { display: block; overflow-x: auto; border-collapse: collapse; }
+.prose th, .prose td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; }
+
+.dockview-theme-dock {
+  --dv-group-view-background-color: var(--panel); --dv-tabs-and-actions-container-background-color: var(--panel);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--panel); --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--panel); --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-activegroup-visiblepanel-tab-color: var(--ink); --dv-activegroup-hiddenpanel-tab-color: var(--dim);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--dim); --dv-inactivegroup-hiddenpanel-tab-color: var(--dim);
+  --dv-tab-divider-color: transparent; --dv-separator-border: transparent; --dv-paneview-header-border-color: transparent;
+  --dv-tabs-and-actions-container-height: 38px; --dv-tabs-and-actions-container-font-size: 13px; --dv-tab-font-size: 13px;
+  --dv-drag-over-background-color: color-mix(in srgb, var(--blue) 22%, transparent); --dv-drag-over-border-color: var(--blue);
+  --dv-active-sash-color: var(--blue); --dv-sash-color: transparent; --dv-icon-hover-background-color: var(--sunk);
+  --dv-border-radius: 0; --dv-scrollbar-background-color: var(--line);
+}
+/* Paneller bitişik durur; 1 piksellik aralıktan alttaki çizgi rengi görünür. */
+.dockview-theme-dock .dv-dockview { background: var(--line); border-radius: 8px; overflow: hidden; }
+.dockview-theme-dock .dv-groupview { overflow: hidden; }
+/* Başlıktaki yazılar panel genişliğine göre gizlenir. */
+.dockview-theme-dock .dv-tabs-and-actions-container { container: head / inline-size; border-bottom: 1px solid var(--line); }
+.dockview-theme-dock .dv-tab { padding: 0; }
+.xterm { padding: 6px 10px; height: 100%; }
+.xterm .xterm-viewport, .xterm .xterm-scrollable-element { background-color: transparent !important; }
+
+@keyframes wave { 50% { transform: skewY(-5deg) scaleX(0.94); } }
+.waving { animation: wave 1.4s ease-in-out infinite; transform-origin: left; }
+@media (prefers-reduced-motion: reduce) { .waving { animation: none; } }

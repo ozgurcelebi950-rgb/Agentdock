@@ -1,0 +1,127 @@
+{
+  "name": "agentdock",
+  "productName": "AgentDock",
+  "version": "0.6.0",
+  "description": "Birden fazla yapay zekâ kodlama ajanını tek projede yan yana çalıştıran macOS uygulaması",
+  "author": "AgentDock",
+  "private": true,
+  "type": "module",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:live": "AGENTDOCK_LIVE=1 vitest run tests/live",
+    "test:e2e": "npm run build && node tests/e2e/app.mjs",
+    "dist": "npm run build && electron-builder --mac dir --arm64 && ./scripts/dmg.sh",
+    "postinstall": "chmod +x node_modules/node-pty/prebuilds/darwin-*/spawn-helper && node node_modules/electron/install.js",
+    "test:packaged": "node tests/e2e/packaged.mjs",
+    "dist:win": "npm run build && electron-builder --win nsis --x64"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "cross-spawn": "^7.1.2",
+    "node-pty": "^1.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/cross-spawn": "^6.0.6",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "dockview-react": "^8.11.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "lucide-react": "^1.94.0",
+    "monaco-editor": "^0.58.0",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "zustand": "^5.1.0"
+  },
+  "overrides": {
+    "dompurify": "3.5.1"
+  },
+  "build": {
+    "appId": "dev.agentdock.app",
+    "productName": "AgentDock",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**",
+      "package.json"
+    ],
+    "asar": true,
+    "asarUnpack": [
+      "**/node_modules/node-pty/**"
+    ],
+    "npmRebuild": false,
+    "mac": {
+      "category": "public.app-category.developer-tools",
+      "target": [
+        "dir"
+      ],
+      "icon": "build/icon.icns",
+      "darkModeSupport": true,
+      "identity": "-",
+      "hardenedRuntime": false,
+      "minimumSystemVersion": "13.0",
+      "extendInfo": {
+        "NSDesktopFolderUsageDescription": "Seçtiğiniz proje klasörüne erişmek için.",
+        "NSDocumentsFolderUsageDescription": "Seçtiğiniz proje klasörüne erişmek için.",
+        "NSDownloadsFolderUsageDescription": "Seçtiğiniz proje klasörüne erişmek için."
+      }
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableCookieEncryption": false,
+      "onlyLoadAppFromAsar": true,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "resetAdHocDarwinSignature": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
+    "electronLanguages": [
+      "tr",
+      "en"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "executableName": "AgentDock"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AgentDock",
+      "artifactName": "AgentDock-Kurulum-${version}-x64.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="a"><rect x="196" y="236" width="304" height="264" rx="26"/></clipPath>
+    <clipPath id="b"><rect x="524" y="236" width="304" height="264" rx="26"/></clipPath>
+    <clipPath id="c"><rect x="196" y="524" width="304" height="264" rx="26"/></clipPath>
+    <clipPath id="d"><rect x="524" y="524" width="304" height="264" rx="26"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#1b4fd1"/>
+  <g clip-path="url(#a)"><rect x="196" y="236" width="304" height="264" fill="#ffce1f"/><rect x="348" y="236" width="152" height="264" fill="#161616"/></g>
+  <g clip-path="url(#b)"><rect x="524" y="236" width="304" height="264" fill="#ffce1f"/><path d="M524 236H828V500Z" fill="#d8231f"/></g>
+  <g clip-path="url(#c)"><rect x="196" y="524" width="304" height="264" fill="#fff"/><rect x="196" y="524" width="152" height="132" fill="#d8231f"/><rect x="348" y="656" width="152" height="132" fill="#d8231f"/></g>
+  <g clip-path="url(#d)"><rect x="524" y="524" width="304" height="264" fill="#fff"/><path d="M676 524L828 656L676 788L524 656Z" fill="#d8231f"/></g>
+</svg>
