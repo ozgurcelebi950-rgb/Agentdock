@@ -6,6 +6,7 @@ import type { DockEvent, ProjectState } from '@shared/api'
 import type { Agent, AgentChange, AgentConfig, DiffPair, PermissionLogEntry, Project, ProviderId, Settings, Worktree } from '@shared/types'
 import { Providers } from './agents/detect'
 import { AgentManager } from './agents/manager'
+import { Attachments } from './attachments'
 import { Comms } from './comms'
 import { ConflictTracker } from './conflicts'
 import { Db } from './db'
@@ -53,6 +54,7 @@ export class Core {
   readonly conflicts = new ConflictTracker()
   readonly locks = new FolderLocks(() => this.agents.locksChanged())
   readonly shared: SharedFolder
+  readonly attachments: Attachments
   readonly watchers: Watchers
   readonly usage: Usage
   private openId?: string
@@ -64,6 +66,7 @@ export class Core {
     this.snapshots = new Snapshots(join(options.dataDir, 'snapshots'))
     this.terminals = new Terminals(emit)
     this.shared = new SharedFolder(join(options.dataDir, 'shared'), this.db, (projectId) => emit({ type: 'shared', projectId }), options.resizeImage)
+    this.attachments = new Attachments(join(options.dataDir, 'attachments'), options.resizeImage)
     this.watchers = new Watchers((root, paths) => {
       if (this.openId && root === this.shared.path(this.openId)) emit({ type: 'shared', projectId: this.openId })
       else emit({ type: 'files', root, paths })
@@ -93,6 +96,7 @@ export class Core {
       settings: () => this.settings(),
       secret: (id) => this.secret(id),
       sharedPath: (id) => this.shared.path(id),
+      attachments: this.attachments,
       projectPath: (id) => this.project(id).path,
       mcp: (id) => this.mcp.credentials(id),
       inbox: (id) => this.comms.inbox(id),

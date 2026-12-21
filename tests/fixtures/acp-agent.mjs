@@ -16,6 +16,7 @@ const options = [{ optionId: 'y', kind: 'allow_once', name: 'Allow' }, { optionI
 async function run(id, { sessionId, prompt }) {
   cancelled = false
   const { text } = prompt[0]
+  for (const b of prompt.filter((p) => p.type === 'image')) update(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `GÖRSEL ${b.mimeType} ${b.data}\n` } })
   if (!text.includes('[{')) {
     update(sessionId, { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `DÜZ: ${text}` } })
     return send({ id, result: { stopReason: 'end_turn' } })
@@ -50,7 +51,7 @@ async function run(id, { sessionId, prompt }) {
 createInterface({ input: process.stdin }).on('line', (line) => {
   const m = JSON.parse(line)
   if (!m.method) { waiting.get(m.id)?.(m.result); waiting.delete(m.id); return }
-  if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { mcpCapabilities: { http: true }, sessionCapabilities: { resume: {} } } } })
+  if (m.method === 'initialize') send({ id: m.id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: !process.argv.includes('--kör') }, mcpCapabilities: { http: true }, sessionCapabilities: { resume: {} } } } })
   if (m.method === 'session/new') { cwd = m.params.cwd; send({ id: m.id, result: { sessionId: 's1' } }) }
   if (m.method === 'session/resume') { cwd = m.params.cwd; send({ id: m.id, result: {} }) }
   if (m.method === 'session/cancel') { cancelled = true; for (const w of waiting.values()) w({ outcome: { outcome: 'cancelled' } }) }

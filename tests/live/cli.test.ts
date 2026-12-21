@@ -5,6 +5,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { crc32, deflateSync } from 'node:zlib'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ProviderId } from '@shared/types'
 import { Providers } from '../../src/main/agents/detect'
@@ -30,6 +31,28 @@ const dump = (id: string) => JSON.stringify(env.core.agents.items(id).map(({ id:
 const real = (['codex', 'antigravity', 'opencode'] as ProviderId[]).filter(ready)
 
 describe.each(real)('%s', (provider) => {
+  it('sohbete eklenen görseli görür', async () => {
+    await start()
+    const a = await make(provider, { mode: 'readonly' })
+    // 64x64 düz kırmızı
+    const row = Buffer.concat([Buffer.from([0]), Buffer.concat(Array(64).fill(Buffer.from([230, 20, 20])))])
+    const chunk = (type: string, data: Buffer) => {
+      const body = Buffer.concat([Buffer.from(type), data])
+      const out = Buffer.alloc(body.length + 8)
+      out.writeUInt32BE(data.length, 0)
+      body.copy(out, 4)
+      out.writeUInt32BE(crc32(body), body.length + 4)
+      return out
+    }
+    const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', Buffer.from('00000040000000400802000000', 'hex')), chunk('IDAT', deflateSync(Buffer.concat(Array(64).fill(row)))), chunk('IEND', Buffer.alloc(0))])
+    const name = await env.core.attachments.add(a.id, 'ek.png', png)
+    env.core.agents.prompt(a.id, { text: 'What single color fills the attached image? Do not use any tools. Answer with one English word.', files: [name] })
+    expect(await env.settled(a.id), dump(a.id)).toBe('done')
+    console.log(dump(a.id))
+    expect(env.text(a.id)).toMatch(/red|crimson|scarlet/i)
+    expect(env.core.agents.items(a.id).filter((i) => i.kind === 'tool'), dump(a.id)).toEqual([])
+  })
+
   it('izin ister, dosya yazar, komut çalıştırır, oturumu sürdürür', async () => {
     await start()
     const a = await make(provider)

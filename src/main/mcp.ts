@@ -7,7 +7,8 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod'
 import type { Agent, AgentChange, Project } from '@shared/types'
 import type { Comms } from './comms'
-import { isImage, type SharedFolder } from './shared'
+import { isImage } from '@shared/images'
+import type { SharedFolder } from './shared'
 
 interface McpDeps {
   comms: Comms

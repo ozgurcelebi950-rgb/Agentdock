@@ -8,7 +8,7 @@ import { Item, Tools } from './ChatItems'
 import { MODES } from './labels'
 import { LockChip, WaitCard } from './Locks'
 import { PermissionCard } from './PermissionCard'
-import { attachTo } from './Shared'
+import { Attachments, attachTo } from './Shared'
 import { UsageChip } from './Usage'
 import { openTerminal } from './TerminalPane'
 import { IconButton, MenuItem, Popover } from './ui'
@@ -16,6 +16,7 @@ import { isMac } from '../lib/platform'
 
 const api = window.dock
 const NONE: ChatItem[] = []
+const NO_FILES: string[] = []
 const EFFORTS: Record<string, string> = { none: 'Yok', minimal: 'En az', low: 'Düşük', medium: 'Orta', high: 'Yüksek', xhigh: 'Çok yüksek', max: 'En yüksek', ultra: 'Ultra', persistent: 'Sürekli' }
 
 const Trigger = ({ children, onClick, label }: { children: React.ReactNode; onClick(): void; label: string }) => (
@@ -151,22 +152,31 @@ export function AgentActions({ agentId }: { agentId: string }) {
 
 function Composer({ agent, busy }: { agent: Agent; busy: boolean }) {
   const text = useStore((s) => s.drafts[agent.id] ?? '')
+  const files = useStore((s) => s.attached[agent.id]) ?? NO_FILES
+  const empty = !text.trim() && !files.length
   const queued = useStore((s) => s.runtimes[agent.id]?.queued)
   const info = useStore((s) => spent(s.runtimes[agent.id]))
   const ref = useRef<HTMLTextAreaElement>(null)
   const write = (value: string): void => set((s) => ({ drafts: { ...s.drafts, [agent.id]: value } }))
+  const attach = (names: string[]): void => set((s) => ({ attached: { ...s.attached, [agent.id]: names } }))
+  const detach = (name: string): void => {
+    attach(files.filter((n) => n !== name))
+    void attempt(api.call('attach.remove', { agentId: agent.id, name }))
+  }
   useLayoutEffect(() => {
     const el = ref.current!
     el.style.height = 'auto'
     el.style.height = `${Math.min(el.scrollHeight, 220)}px`
   }, [text])
   const send = async (): Promise<void> => {
-    if (!text.trim()) return
+    if (empty) return
     write('')
+    attach([])
     try {
-      await api.call('agent.prompt', { id: agent.id, text })
+      await api.call('agent.prompt', { id: agent.id, text, files })
     } catch (error) {
       write(text)
+      attach(files)
       void attempt(Promise.reject(error))
     }
   }
@@ -183,6 +193,7 @@ function Composer({ agent, busy }: { agent: Agent; busy: boolean }) {
           <IconButton label="Sıradan çıkar" className="size-5" onClick={() => void attempt(api.call('agent.unqueue', { id: agent.id, index: i }))}><X size={12} /></IconButton>
         </div>
       ))}
+      {files.length > 0 && <Attachments agentId={agent.id} names={files} onRemove={detach} />}
       <textarea ref={ref} rows={1} value={text} aria-label={`${agent.name} için mesaj`} placeholder={busy ? 'Sıradaki mesajı yazın' : `${agent.name} için görev yazın`}
         onChange={(e) => write(e.target.value)}
         onKeyDown={(e) => {
@@ -198,7 +209,7 @@ function Composer({ agent, busy }: { agent: Agent; busy: boolean }) {
         <span className="flex-1" />
         {info && <span className="mr-1.5 hidden shrink-0 text-[12px] text-dim tabular-nums @min-[460px]:inline">{info}</span>}
         {busy && <button type="button" title="Durdur (Esc)" aria-label="Durdur" onClick={stop} className="inline-flex size-7 items-center justify-center rounded-md bg-red text-panel hover:brightness-110"><Square size={11} fill="currentColor" /></button>}
-        {(!busy || text.trim()) && <button type="button" title={busy ? 'Sıraya ekle (Enter)' : 'Gönder (Enter)'} aria-label="Gönder" disabled={!text.trim()} onClick={() => void send()} className="inline-flex size-7 items-center justify-center rounded-md bg-blue text-blue-ink enabled:hover:brightness-110 disabled:bg-sunk disabled:text-dim"><ArrowUp size={15} /></button>}
+        {(!busy || !empty) && <button type="button" title={busy ? 'Sıraya ekle (Enter)' : 'Gönder (Enter)'} aria-label="Gönder" disabled={empty} onClick={() => void send()} className="inline-flex size-7 items-center justify-center rounded-md bg-blue text-blue-ink enabled:hover:brightness-110 disabled:bg-sunk disabled:text-dim"><ArrowUp size={15} /></button>}
       </div>
     </div>
   )
@@ -269,7 +280,7 @@ export function AgentPanel({ agentId }: { agentId: string }) {
           </div>
         )}
         {filled && <div ref={content} className="mx-auto max-w-[760px] text-[14px]">
-          {rows.map((r) => (r.kind === 'group' ? <Tools key={r.id} group={r} root={root} /> : <Item key={r.id} item={r} root={root} onLogin={login} />))}
+          {rows.map((r) => (r.kind === 'group' ? <Tools key={r.id} group={r} root={root} /> : <Item key={r.id} agentId={agentId} item={r} root={root} onLogin={login} />))}
         </div>}
       </div>
       <div className="mx-auto w-full max-w-[784px] shrink-0">

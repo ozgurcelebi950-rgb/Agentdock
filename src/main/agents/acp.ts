@@ -1,6 +1,6 @@
 import type { FileDiff, ModelOption, ToolCall, ToolType } from '@shared/types'
 import { RpcError, RpcProcess } from './process'
-import { AuthError, looksLikeAuth, type Adapter, type AdapterHost, type TurnResult } from './types'
+import { AuthError, looksLikeAuth, type Adapter, type AdapterHost, type ImageInput, type TurnResult } from './types'
 
 const TYPES: Record<string, ToolType> = { edit: 'edit', delete: 'edit', move: 'edit', execute: 'command', read: 'read', search: 'read', fetch: 'fetch' }
 const STATUS: Record<string, ToolCall['status']> = { pending: 'pending', in_progress: 'running', completed: 'done', failed: 'failed' }
@@ -9,6 +9,7 @@ const STATUS: Record<string, ToolCall['status']> = { pending: 'pending', in_prog
 export class AcpAdapter implements Adapter {
   private rpc: RpcProcess
   private sessionId = ''
+  private seesImages = false
   private loading = false
   private stopping = false
   private calls = new Map<string, any>()
@@ -37,6 +38,7 @@ export class AcpAdapter implements Adapter {
       clientInfo: { name: 'agentdock', title: 'AgentDock', version: '0.1.0' },
     }, 60_000)
     const caps = init.agentCapabilities ?? {}
+    this.seesImages = Boolean(caps.promptCapabilities?.image)
     const mcpServers: unknown[] = []
     if (host.mcp && caps.mcpCapabilities?.http) {
       mcpServers.push({ type: 'http', name: 'agentdock', url: host.mcp.url, headers: [{ name: 'Authorization', value: `Bearer ${host.mcp.token}` }] })
@@ -112,13 +114,15 @@ export class AcpAdapter implements Adapter {
     })
   }
 
-  async prompt(text: string): Promise<TurnResult> {
+  async prompt(text: string, images: ImageInput[] = []): Promise<TurnResult> {
     this.stopping = false
     this.calls.clear()
     this.segment++
     this.lastKind = ''
+    // Görsel almayan CLI, dosyayı metindeki yoldan açar.
+    const blocks = this.seesImages ? images.map((i) => ({ type: 'image', mimeType: i.mime, data: i.data.toString('base64') })) : []
     try {
-      const result = await this.rpc.call('session/prompt', { sessionId: this.sessionId, prompt: [{ type: 'text', text }] })
+      const result = await this.rpc.call('session/prompt', { sessionId: this.sessionId, prompt: [{ type: 'text', text }, ...blocks] })
       if (result.stopReason === 'cancelled' || this.stopping) return { status: 'stopped' }
       if (result.stopReason === 'refusal') return { status: 'failed', error: 'Model isteği reddetti.' }
       if (/^max_/.test(result.stopReason)) this.host.emit({ type: 'notice', level: 'warn', text: `Tur sınıra takıldı: ${result.stopReason}` })

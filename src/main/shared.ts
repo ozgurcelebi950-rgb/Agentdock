@@ -4,15 +4,13 @@ import { copyFile, lstat, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile
 import { tmpdir } from 'node:os'
 import { basename, extname, join } from 'node:path'
 import { promisify } from 'node:util'
+import { isImage } from '@shared/images'
 import type { SharedFile } from '@shared/types'
 import type { Db } from './db'
 import { realPath } from './paths'
 
 const run = promisify(execFile)
 export const MAX_SHARED = 50_000_000
-const IMAGE = /\.(?:png|jpe?g|webp|gif|heic|avif|bmp|tiff?)$/i
-
-export const isImage = (name: string): boolean => IMAGE.test(name)
 
 /** Uzantı yanlış olabilir; tür ilk baytlardan anlaşılır. */
 function sniff(path: string): string | undefined {
@@ -30,14 +28,50 @@ function sniff(path: string): string | undefined {
   return undefined
 }
 
+/** Görseli en çok `edge` piksel kenarlı JPEG'e çevirir. */
+export type Resize = (path: string, edge: number) => Promise<Buffer>
+
+/** Ad klasörün dışına çıkamaz; sembolik bağ kabul edilmez. */
+export async function fileIn(dir: string, name: string, where: string): Promise<string> {
+  const path = join(dir, basename(name))
+  const info = await lstat(path).catch(() => null)
+  if (!info?.isFile()) throw new Error(`${where} "${basename(name)}" yok.`)
+  return path
+}
+
+/** Dosyayı temizlenmiş ve klasörde kullanılmayan bir adla yazar, o adı döner. */
+export async function saveNew(dir: string, wanted: string, source: string | Uint8Array): Promise<string> {
+  const clean = basename(wanted.normalize('NFC')).replace(/[\0-\x1f:]/g, '').replace(/^\.+/, '').slice(0, 120) || 'dosya'
+  const ext = extname(clean)
+  for (let i = 1; ; i++) {
+    const name = i === 1 ? clean : `${clean.slice(0, clean.length - ext.length)} ${i}${ext}`
+    const target = join(dir, name)
+    if (existsSync(target)) continue
+    if (typeof source === 'string') await copyFile(source, target, constants.COPYFILE_EXCL)
+    else await writeFile(target, source, { flag: 'wx' })
+    return name
+  }
+}
+
+/** Görseli en çok `edge` piksel kenarla verir. Küçük ve bilinen türdeki dosya olduğu gibi döner. */
+export async function readImage(path: string, edge: number, limit: number, resize: Resize = sipsResize): Promise<{ mime: string; data: Buffer }> {
+  const mime = sniff(path)
+  if (mime && (await stat(path)).size <= limit) return { mime, data: await readFile(path) }
+  try {
+    return { mime: 'image/jpeg', data: await resize(path, edge) }
+  } catch {
+    throw new Error(`"${basename(path)}" görsel olarak açılamadı.`)
+  }
+}
+
 /** Proje başına, bütün ajanların ve kullanıcının dosya bıraktığı klasör. Diskteki dosyalar esastır; tablo yalnızca kimin koyduğunu tutar. */
 export class SharedFolder {
   constructor(
     private base: string,
     private db: Db,
     private changed: (projectId: string) => void,
-    /** Görseli en çok `edge` piksel kenarlı JPEG'e çevirir; verilmezse macOS'taki sips kullanılır. */
-    private resize?: (path: string, edge: number) => Promise<Buffer>,
+    /** Verilmezse macOS'taki sips kullanılır. */
+    private resize?: Resize,
   ) {}
 
   path(projectId: string): string {
@@ -69,41 +103,19 @@ export class SharedFolder {
     return out.sort((a, b) => b.createdAt - a.createdAt)
   }
 
-  /** Ad klasörün dışına çıkamaz; sembolik bağ kabul edilmez. */
   async find(projectId: string, name: string): Promise<string> {
-    const path = join(this.path(projectId), basename(name))
-    const info = await lstat(path).catch(() => null)
-    if (!info?.isFile()) throw new Error(`Ortak klasörde "${basename(name)}" yok.`)
-    return path
+    return fileIn(this.path(projectId), name, 'Ortak klasörde')
   }
 
   async add(projectId: string, source: string | Uint8Array, meta: { name: string; author: string; to?: string; note?: string }): Promise<string> {
-    const dir = await this.open(projectId)
-    const clean = basename(meta.name.normalize('NFC')).replace(/[\0-\x1f:]/g, '').replace(/^\.+/, '').slice(0, 120) || 'dosya'
-    const ext = extname(clean)
-    for (let i = 1; ; i++) {
-      const name = i === 1 ? clean : `${clean.slice(0, clean.length - ext.length)} ${i}${ext}`
-      const target = join(dir, name)
-      if (existsSync(target)) continue
-      if (typeof source === 'string') await copyFile(source, target, constants.COPYFILE_EXCL)
-      else await writeFile(target, source, { flag: 'wx' })
-      this.db.run('INSERT OR REPLACE INTO shared (project_id, name, author, to_name, note, created_at) VALUES (?, ?, ?, ?, ?, ?)', projectId, name, meta.author, meta.to ?? null, meta.note ?? null, Date.now())
-      this.changed(projectId)
-      return name
-    }
+    const name = await saveNew(await this.open(projectId), meta.name, source)
+    this.db.run('INSERT OR REPLACE INTO shared (project_id, name, author, to_name, note, created_at) VALUES (?, ?, ?, ?, ?, ?)', projectId, name, meta.author, meta.to ?? null, meta.note ?? null, Date.now())
+    this.changed(projectId)
+    return name
   }
 
-  /** Görseli en çok `edge` piksel kenarla verir. Küçük ve bilinen türdeki dosya olduğu gibi döner. */
   async image(projectId: string, name: string, edge: number, limit: number): Promise<{ mime: string; data: Buffer }> {
-    const path = await this.find(projectId, name)
-    const mime = sniff(path)
-    if (mime && (await stat(path)).size <= limit) return { mime, data: await readFile(path) }
-    try {
-      if (this.resize) return { mime: 'image/jpeg', data: await this.resize(path, edge) }
-      return { mime: 'image/jpeg', data: await sipsResize(path, edge) }
-    } catch {
-      throw new Error(`"${basename(name)}" görsel olarak açılamadı.`)
-    }
+    return readImage(await this.find(projectId, name), edge, limit, this.resize)
   }
 
   /** Metin dosyasının başı; ikili dosyada undefined. */

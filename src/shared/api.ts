@@ -23,7 +23,8 @@ export interface Api {
   'agent.create': { in: { projectId: string; name: string; provider: T.ProviderId; config: T.AgentConfig; worktree?: boolean }; out: T.Agent }
   'agent.update': { in: { id: string; name?: string; config?: Partial<T.AgentConfig> }; out: T.Agent }
   'agent.remove': { in: { id: string; deleteWorktree?: boolean }; out: void }
-  'agent.prompt': { in: { id: string; text: string }; out: void }
+  /** files: attach.add ile eklenen dosyaların adları. */
+  'agent.prompt': { in: { id: string; text: string; files?: string[] }; out: void }
   'agent.stop': { in: { id: string }; out: void }
   'agent.unqueue': { in: { id: string; index: number }; out: void }
   'agent.connect': { in: { id: string }; out: void }
@@ -52,6 +53,9 @@ export interface Api {
   'memory.set': { in: { projectId: string; key: string; value: string | null }; out: void }
   'memory.list': { in: { projectId: string }; out: T.MemoryEntry[] }
 
+  'attach.add': { in: { agentId: string; name: string; data: Uint8Array }; out: string }
+  'attach.image': { in: { agentId: string; name: string; large?: boolean }; out: { mime: string; data: Uint8Array } }
+  'attach.remove': { in: { agentId: string; name: string }; out: void }
   'shared.list': { in: { projectId: string }; out: T.SharedFile[] }
   'shared.add': { in: { projectId: string; name: string; data: Uint8Array }; out: string }
   'shared.image': { in: { projectId: string; name: string; large?: boolean }; out: { mime: string; data: Uint8Array } }

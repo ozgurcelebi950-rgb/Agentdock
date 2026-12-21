@@ -88,7 +88,10 @@ export function registerIpc(core: Core, window: () => BrowserWindow | undefined,
     },
     'agent.update': { input: z.object({ id, name: z.string().trim().min(1).max(40).optional(), config: config.partial().optional() }), run: (i) => core.agents.update(i.id, i) },
     'agent.remove': { input: z.object({ id, deleteWorktree: z.boolean().optional() }), run: (i) => core.removeAgent(i.id, i.deleteWorktree) },
-    'agent.prompt': { input: z.object({ id, text: z.string().trim().min(1).max(500_000) }), run: (i) => core.agents.prompt(i.id, { text: i.text }) },
+    'agent.prompt': {
+      input: z.object({ id, text: z.string().trim().max(500_000), files: z.array(z.string().min(1).max(500)).max(20).optional() }).refine((i) => i.text || i.files?.length, 'Mesaj boş.'),
+      run: (i) => core.agents.prompt(i.id, { text: i.text, files: i.files }),
+    },
     'agent.stop': { input: z.object({ id }), run: (i) => core.agents.stop(i.id) },
     'agent.unqueue': { input: z.object({ id, index: z.number().int().min(0) }), run: (i) => core.agents.unqueue(i.id, i.index) },
     'agent.connect': { input: z.object({ id }), run: (i) => core.agents.connect(i.id) },
@@ -120,6 +123,13 @@ export function registerIpc(core: Core, window: () => BrowserWindow | undefined,
       run: (i) => core.comms.setMemory(i.projectId, i.key, i.value, 'Kullanıcı'),
     },
     'memory.list': { input: z.object({ projectId: id }), run: (i) => core.comms.memory(i.projectId) },
+
+    'attach.add': {
+      input: z.object({ agentId: id, name: z.string().min(1).max(500), data: z.instanceof(Uint8Array).refine((d) => d.length <= MAX_SHARED, 'Dosya 50 MB sınırını aşıyor.') }),
+      run: (i) => core.attachments.add(core.agents.get(i.agentId).id, i.name, i.data),
+    },
+    'attach.image': { input: z.object({ agentId: id, name: z.string().max(500), large: z.boolean().optional() }), run: (i) => core.attachments.image(core.agents.get(i.agentId).id, i.name, i.large ? 2000 : 560, i.large ? 12_000_000 : 250_000) },
+    'attach.remove': { input: z.object({ agentId: id, name: z.string().max(500) }), run: (i) => core.attachments.remove(core.agents.get(i.agentId).id, [i.name]) },
 
     'shared.list': { input: z.object({ projectId: id }), run: (i) => core.shared.list(core.project(i.projectId).id) },
     'shared.add': {

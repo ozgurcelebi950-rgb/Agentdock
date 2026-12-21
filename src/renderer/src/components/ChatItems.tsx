@@ -5,7 +5,7 @@ import remarkGfm from 'remark-gfm'
 import type { ChatItem, FileDiff, ToolCall } from '@shared/types'
 import { isAbsolutePath, shorten } from '../lib/format'
 import { cleanTitle, groupLabel, isWeb, type ToolGroup } from '../lib/tools'
-import { SharedItem } from './Shared'
+import { Attachments, SharedItem } from './Shared'
 import { attempt, openDock } from '../store'
 
 const ICONS = { edit: FilePen, command: SquareTerminal, read: FileSearch, fetch: Globe, mcp: Plug, other: Wrench }
@@ -118,15 +118,16 @@ function Thought({ text, root }: { text: string; root: string }) {
   )
 }
 
-export const Item = memo(function Item({ item, root, onLogin }: { item: ChatItem; root: string; onLogin(): void }) {
+export const Item = memo(function Item({ agentId, item, root, onLogin }: { agentId: string; item: ChatItem; root: string; onLogin(): void }) {
   switch (item.kind) {
     case 'user':
       return (
         <div className="item mt-6 mb-3 ml-8 first:mt-0">
-          <div className="selectable ml-auto w-fit max-w-full rounded-xl bg-raised px-3.5 py-2 break-words whitespace-pre-wrap">
+          {item.files && <div className="mb-1.5"><Attachments agentId={agentId} names={item.files} /></div>}
+          {(item.text || item.from) && <div className="selectable ml-auto w-fit max-w-full rounded-xl bg-raised px-3.5 py-2 break-words whitespace-pre-wrap">
             {item.from && item.from !== 'Kullanıcı' && <div className="mb-0.5 font-semibold">{item.from} adlı ajandan</div>}
             {item.text}
-          </div>
+          </div>}
         </div>
       )
     case 'assistant':

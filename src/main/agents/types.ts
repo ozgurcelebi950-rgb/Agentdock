@@ -52,9 +52,22 @@ export interface TurnResult {
   login?: boolean
 }
 
+/** Modele doğrudan gönderilen görsel. */
+export interface ImageInput {
+  mime: string
+  data: Buffer
+}
+
+/** Kullanıcının mesaja eklediği dosya. */
+export interface Attachment {
+  name: string
+  path: string
+  image?: ImageInput
+}
+
 export interface Adapter {
   start(): Promise<void>
-  prompt(text: string): Promise<TurnResult>
+  prompt(text: string, images?: ImageInput[]): Promise<TurnResult>
   interrupt(): void
   dispose(): void
 }

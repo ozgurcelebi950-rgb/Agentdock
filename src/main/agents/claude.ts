@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import type { FileDiff, ToolCall, ToolType } from '@shared/types'
 import { JsonProcess } from './process'
-import { looksLikeAuth, SessionLostError, type Adapter, type AdapterHost, type PermissionAsk, type TurnResult } from './types'
+import { looksLikeAuth, SessionLostError, type Adapter, type AdapterHost, type ImageInput, type PermissionAsk, type TurnResult } from './types'
 
 /** Panelde karşılığı olmayan veya AgentDock'un kendisinin yönettiği araçlar. */
 const DISABLED = ['AskUserQuestion', 'EnterPlanMode', 'ExitPlanMode', 'EnterWorktree', 'ExitWorktree', 'CronCreate', 'CronDelete', 'CronList', 'ScheduleWakeup', 'PushNotification']
@@ -103,12 +103,15 @@ export class ClaudeAdapter implements Adapter {
     })
   }
 
-  prompt(text: string): Promise<TurnResult> {
+  prompt(text: string, images: ImageInput[] = []): Promise<TurnResult> {
     if (this.dead !== undefined) return Promise.reject(this.exitError(this.dead))
     this.stopping = false
+    const content = images.length
+      ? [...images.map((i) => ({ type: 'image', source: { type: 'base64', media_type: i.mime, data: i.data.toString('base64') } })), { type: 'text', text }]
+      : text
     return new Promise((resolve) => {
       this.turn = resolve
-      this.proc.send({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null })
+      this.proc.send({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null })
     })
   }
 

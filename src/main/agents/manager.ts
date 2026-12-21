@@ -6,6 +6,7 @@ import type { DockEvent } from '@shared/api'
 import type {
   Agent, AgentChange, AgentConfig, AgentRuntime, AgentStatus, Chat, ChatItem, ItemBody, LockState, PermissionAnswer, PermissionRequest, Settings, ToolCall,
 } from '@shared/types'
+import type { Attachments } from '../attachments'
 import type { ConflictTracker } from '../conflicts'
 import type { Db } from '../db'
 import { childEnv } from '../env'
@@ -13,7 +14,8 @@ import { commandWrites, overlaps, scopesFor, type FolderLocks, type Scope } from
 import { isInside, realPath, resolveIn } from '../paths'
 import { decide, isReadOnlyCommand } from '../policy'
 import { wrap } from '../seatbelt'
-import { isImage, MAX_SHARED } from '../shared'
+import { isImage } from '@shared/images'
+import { MAX_SHARED } from '../shared'
 import type { Snapshots } from '../snapshots'
 import { AcpAdapter } from './acp'
 import { ClaudeAdapter } from './claude'
@@ -24,6 +26,8 @@ import { AuthError, SessionLostError, type Adapter, type AdapterEvent, type Adap
 
 export interface Prompt {
   text: string
+  /** Sohbete eklenen dosyaların adları. */
+  files?: string[]
   /** Başka bir ajandan gelen mesajın kimliği. */
   messageId?: string
   from?: string
@@ -80,6 +84,7 @@ export interface ManagerDeps {
   locksEnabled(projectId: string): boolean
   projectPath(id: string): string
   sharedPath(projectId: string): string
+  attachments: Attachments
   mcp(agentId: string): { url: string; token: string } | null
   /** Ajanın gelen kutusundaki okunmamış mesajları istem önekine çevirir. */
   inbox(agentId: string): { text: string; count: number } | null
@@ -97,6 +102,9 @@ function mentions(commands: string[], path: string): boolean {
 
 const MAX_OUTPUT = 60_000
 const clip = (text: string): string => (text.length > MAX_OUTPUT ? `${text.slice(0, MAX_OUTPUT)}\n… (${text.length - MAX_OUTPUT} karakter kısaltıldı)` : text)
+
+/** Mesajın tek satırlık özeti: metin, yoksa eklenen dosyaların adları. */
+const label = (p: Prompt): string => p.text.trim() || (p.files ?? []).join(', ')
 
 export class AgentManager {
   private lives = new Map<string, Live>()
@@ -196,6 +204,7 @@ export class AgentManager {
     this.deps.locks.cancel(id)
     this.deps.locks.release(id)
     this.deps.db.run('DELETE FROM agents WHERE id = ?', id)
+    await this.deps.attachments.remove(id)
   }
 
   // ---- sohbetler
@@ -244,7 +253,10 @@ export class AgentManager {
 
   deleteChat(id: string, chatId: string): Agent {
     this.idleOnly(id)
+    this.save()
+    const files = this.deps.db.all('SELECT body FROM items WHERE chat_id = (SELECT id FROM chats WHERE id = ? AND agent_id = ?)', chatId, id).flatMap((r) => (JSON.parse(r.body) as ItemBody & { files?: string[] }).files ?? [])
     this.deps.db.run('DELETE FROM chats WHERE id = ? AND agent_id = ?', chatId, id)
+    void this.deps.attachments.remove(id, files).catch(() => {})
     const agent = this.get(id)
     if (agent.chatId !== chatId) return agent
     const next = this.chats(id)[0]
@@ -267,7 +279,7 @@ export class AgentManager {
   }
 
   private pushState(live: Live, patch: Partial<AgentRuntime> = {}): void {
-    live.state = { ...live.state, ...patch, queued: live.queue.map((q) => q.text) }
+    live.state = { ...live.state, ...patch, queued: live.queue.map(label) }
     this.deps.emit({ type: 'runtime', runtime: live.state })
   }
 
@@ -343,8 +355,8 @@ export class AgentManager {
     }
     this.deps.onTurnStart(id, prompt)
     db.insert('turns', { id: turn.id, agent_id: id, chat_id: turn.chatId, cwd: turn.cwd, status: 'running', started_at: Date.now() })
-    db.run("UPDATE chats SET updated_at = ?, title = CASE WHEN title = 'Yeni sohbet' THEN ? ELSE title END WHERE id = ?", Date.now(), prompt.text.trim().split('\n')[0].slice(0, 70), turn.chatId)
-    this.put(live, turn, 'user', { kind: 'user', text: prompt.text, from: prompt.from })
+    db.run("UPDATE chats SET updated_at = ?, title = CASE WHEN title = 'Yeni sohbet' THEN ? ELSE title END WHERE id = ?", Date.now(), label(prompt).split('\n')[0].slice(0, 70), turn.chatId)
+    this.put(live, turn, 'user', { kind: 'user', text: prompt.text, from: prompt.from, files: prompt.files?.length ? prompt.files : undefined })
     this.pushState(live, { status: live.adapter ? 'running' : 'starting', error: undefined, turnStartedAt: Date.now() })
 
     let result: TurnResult
@@ -395,13 +407,16 @@ export class AgentManager {
   private async converse(id: string, live: Live, turn: Turn): Promise<TurnResult> {
     const inbox = this.deps.inbox(id)
     if (inbox) this.notice(live, turn, 'info', `Gelen kutusundaki ${inbox.count} mesaj bu isteğe eklendi.`)
-    const text = inbox ? `${inbox.text}\n\n${turn.prompt.text}` : turn.prompt.text
+    const files = await Promise.all((turn.prompt.files ?? []).map((name) => this.deps.attachments.load(id, name)))
+    const images = files.flatMap((f) => f.image ?? [])
+    const attached = files.map((f) => `[Attached ${f.image ? 'image' : 'file'} "${f.name}", path: ${f.path}]`).join('\n')
+    const text = [inbox?.text, turn.prompt.text, attached].filter(Boolean).join('\n\n')
     for (let attempt = 0; ; attempt++) {
       const adapter = live.adapter ?? (await this.open(id, live))
       if (turn.stop) return { status: 'stopped' }
       this.pushState(live, { status: 'running' })
       try {
-        const result = await adapter.prompt(text)
+        const result = await adapter.prompt(text, images)
         if (result.status === 'failed' && attempt === 0 && /no conversation found/i.test(result.error ?? '')) throw new SessionLostError(result.error)
         return result
       } catch (error) {
@@ -430,7 +445,7 @@ export class AgentManager {
 
     const cwd = this.cwd(agent)
     const shared = deps.sharedPath(agent.projectId)
-    const roots = [cwd, shared, ...config.extraRoots.map((p) => resolveIn(cwd, p))]
+    const roots = [cwd, shared, deps.attachments.path(id), ...config.extraRoots.map((p) => resolveIn(cwd, p))]
     if (config.worktree) roots.push(join(realPath(deps.projectPath(agent.projectId)), '.git'))
     const denied = this.denied(agent)
     const extra: Record<string, string> = {}
@@ -486,7 +501,7 @@ export class AgentManager {
     const cwd = this.cwd(agent)
     const full = resolveIn(cwd, path)
     if (this.denied(agent).some((d) => isInside(full, d))) throw new Error('Bu yol yasaklı.')
-    const roots = [cwd, this.deps.sharedPath(agent.projectId), ...agent.config.extraRoots.map((p) => resolveIn(cwd, p)), realPath(tmpdir()), realPath('/tmp')]
+    const roots = [cwd, this.deps.sharedPath(agent.projectId), this.deps.attachments.path(id), ...agent.config.extraRoots.map((p) => resolveIn(cwd, p)), realPath(tmpdir()), realPath('/tmp')]
     // CLI'lar ürettikleri görseli kendi klasörlerine yazar; oradan yalnızca görsel alınır, giriş bilgisi alınamaz.
     const generated = isImage(full) && ['.gemini', '.codex', '.claude'].some((d) => isInside(full, realPath(join(homedir(), d))))
     if (!generated && !roots.some((r) => isInside(full, r))) throw new Error('Yalnızca proje klasöründeki, geçici klasördeki veya CLI\'ın ürettiği görsel dosyalar paylaşılabilir. Dosyayı önce projeye kopyalayın.')
@@ -698,7 +713,7 @@ export class AgentManager {
     const judge = () => {
       const now = this.get(id)
       return decide(request, {
-        mode: now.config.mode, cwd, roots: [cwd, this.deps.sharedPath(agent.projectId), ...now.config.extraRoots], denied: this.denied(now),
+        mode: now.config.mode, cwd, roots: [cwd, this.deps.sharedPath(agent.projectId), this.deps.attachments.path(id), ...now.config.extraRoots], denied: this.denied(now),
         editedBy: (path) => {
           if (forced || !isInside(path, cwd)) return undefined
           const other = conflicts.liveEditor(id, cwd, relative(cwd, path).normalize('NFC'))

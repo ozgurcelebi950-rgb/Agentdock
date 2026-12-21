@@ -122,7 +122,7 @@ export interface ToolCall {
 }
 
 export type ItemBody =
-  | { kind: 'user'; text: string; from?: string }
+  | { kind: 'user'; text: string; from?: string; files?: string[] }
   | { kind: 'assistant'; text: string }
   | { kind: 'thought'; text: string }
   | { kind: 'tool'; tool: ToolCall }

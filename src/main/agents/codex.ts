@@ -2,7 +2,7 @@ import type { ToolCall } from '@shared/types'
 import { unwrapShell } from '../policy'
 import { resolveIn } from '../paths'
 import { RpcProcess } from './process'
-import { AuthError, looksLikeAuth, type Adapter, type AdapterHost, type TurnResult } from './types'
+import { AuthError, looksLikeAuth, type Adapter, type AdapterHost, type ImageInput, type TurnResult } from './types'
 
 const STATUS: Record<string, ToolCall['status']> = { inProgress: 'running', completed: 'done', failed: 'failed', declined: 'declined' }
 
@@ -90,7 +90,7 @@ export class CodexAdapter implements Adapter {
     return this.host.config().mode === 'readonly' ? 'never' : 'untrusted'
   }
 
-  async prompt(text: string): Promise<TurnResult> {
+  async prompt(text: string, images: ImageInput[] = []): Promise<TurnResult> {
     const { host } = this
     const config = host.config()
     this.stopping = false
@@ -101,7 +101,7 @@ export class CodexAdapter implements Adapter {
       ? { type: 'readOnly', networkAccess: false }
       : { type: 'workspaceWrite', writableRoots: [host.cwd, ...config.extraRoots].map((p) => resolveIn(host.cwd, p)), networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false }
     const started = await this.rpc.call('turn/start', {
-      threadId: this.threadId, input: [{ type: 'text', text, text_elements: [] }],
+      threadId: this.threadId, input: [{ type: 'text', text, text_elements: [] }, ...images.map((i) => ({ type: 'image', url: `data:${i.mime};base64,${i.data.toString('base64')}` }))],
       approvalPolicy: this.approval(), sandboxPolicy, model: config.model ?? null, effort: config.effort ?? null,
     }, 60_000)
     if (this.turn) this.turnId = started.turn.id

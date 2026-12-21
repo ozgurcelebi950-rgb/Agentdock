@@ -35,6 +35,8 @@ interface State {
   providers: T.ProviderInfo[] | null
   usage: Partial<Record<T.ProviderId, T.ProviderUsage>>
   drafts: Record<string, string>
+  /** Gönderilmeyi bekleyen mesaja eklenmiş dosyalar, ajan başına. */
+  attached: Record<string, string[]>
   root: string
   sidebar: boolean
   right: boolean
@@ -55,7 +57,7 @@ const api = window.dock
 
 export const useStore = create<State>(() => ({
   ready: false, home: '', settings: { theme: 'system', hubName: 'Liman', deniedPaths: [], idleMinutes: 10, binaries: {} }, projects: [], project: null, agents: [], runtimes: {}, items: {},
-  permissions: [], changes: [], conflicts: [], locks: { held: [], waits: [] }, shared: [], messages: [], memory: [], terminals: [], providers: null, usage: {}, drafts: {}, root: '',
+  permissions: [], changes: [], conflicts: [], locks: { held: [], waits: [] }, shared: [], messages: [], memory: [], terminals: [], providers: null, usage: {}, drafts: {}, attached: {}, root: '',
   sidebar: true, right: false, bottom: false, dialog: null, toasts: [], confirm: null, dock: null, activeAgent: null, pendingAgent: null, fsTick: 0,
 }))
 

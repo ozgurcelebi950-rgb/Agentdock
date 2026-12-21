@@ -54,7 +54,7 @@ Ajanların buluştuğu yerin adı Liman'dır (sağ üstteki çapa simgesi). Dosy
 - "Limandaki afişi al, ana sayfaya koy."
 - "Limandan Gemini'ye şunu sor: ..." Soru, siz Liman > Mesajlar bölümünde onaylayınca iletilir.
 
-Adı Ayarlar > Ortak yerin adı alanından değiştirebilirsiniz. Panele dosya sürükleyebilir, mesaj kutusuna görsel yapıştırabilirsiniz. Dosyalar uygulama verisinde durur, git deponuza girmez. Dosya sınırı 50 MB.
+Adı Ayarlar > Ortak yerin adı alanından değiştirebilirsiniz. Liman paneline dosya sürükleyebilirsiniz. Mesaj kutusuna yapıştırdığınız veya bıraktığınız görsel ve dosyalar Liman'a girmez; yalnızca o sohbete eklenir ve o ajana gider. Dosyalar uygulama verisinde durur, git deponuza girmez. Dosya sınırı 50 MB.
 
 ## Windows
 
